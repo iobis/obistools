@@ -49,8 +49,24 @@ test_that("calculate_centroid simple wkt polygon works", {
   expect_equal(centr[1,2], 0)
 })
 
-# test_that("calculate_centroid accross dateline works", {
-#   centr <- calculate_centroid("POLYGON ((179 -1, 179 1, -179 1, -179 -1, 179 -1))")
-#   expect_equal(abs(centr[1,1]), 180)
-#   expect_equal(centr[1,2], 0)
-# })
+test_that("calculate_centroid uses the short span across the dateline", {
+  centr <- calculate_centroid(c(
+    "POLYGON ((179 -1, 179 1, -179 1, -179 -1, 179 -1))",
+    "LINESTRING (178 0, -177 0)",
+    "MULTIPOINT ((-178 0), (177 0))"
+  ))
+  reference <- calculate_centroid(c(
+    "POLYGON ((-1 -1, -1 1, 1 1, 1 -1, -1 -1))",
+    "LINESTRING (-2 0, 3 0)",
+    "MULTIPOINT ((2 0), (-3 0))"
+  ))
+  expect_equal(abs(centr$decimalLongitude[1]), 180)
+  expect_equal(centr$decimalLongitude[2:3], c(-179.5, 179.5))
+  expect_equal(centr$decimalLatitude, reference$decimalLatitude)
+  expect_equal(centr$coordinateUncertaintyInMeters, reference$coordinateUncertaintyInMeters)
+})
+
+test_that("calculate_centroid keeps the original hull for widely spread points", {
+  centr <- calculate_centroid("MULTIPOINT ((-160 0), (0 0), (160 0))")
+  expect_equal(centr$decimalLongitude, 0)
+})

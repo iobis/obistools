@@ -23,11 +23,23 @@ calculate_centroid <- function(wkt) {
       s <- terra::vect(wkt)
     }
     p <- suppressWarnings(terra::as.points(s, skiplast = FALSE))
+    # Build the hull across the dateline only if the vertices fit in
+    # one hemisphere. Keep the original points for the distance calculation.
+    if (terra::xmax(s) - terra::xmin(s) > 180) {
+      xy <- terra::crds(p)
+      xy[, 1] <- xy[, 1] %% 360
+      if (diff(range(xy[, 1])) < 180) {
+        s <- terra::vect(xy)
+      }
+    }
     h <- terra::convHull(s)
 
     stopifnot(length(terra::geomtype(h)) == 1 || is.null("calculate_centroid: hull should be a single geometry type"))
 
     centroid <- terra::centroids(h)
+    if (terra::xmin(centroid) > 180) {
+      centroid <- terra::shift(centroid, dx = -360)
+    }
     terra::crs(p) <- terra::crs(centroid) <- "EPSG:4326"
 
     return(data.frame(
