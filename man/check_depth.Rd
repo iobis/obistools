@@ -21,7 +21,8 @@ ignored.}
 
 \item{bathymetry}{SpatRaster ([terra] package) object that you want to use to check the depth
 against. If \code{NULL} (default) then the bathymetry from the xylookup
-service is used.}
+service is used. Coordinates are assumed to be WGS84 longitude and
+latitude and are transformed to the raster's CRS when specified.}
 }
 \value{
 Problematic records or an errors report.
@@ -49,6 +50,5 @@ plot_map_leaflet(abra[r$row,], popup = "id")
 }
 }
 \seealso{
-\code{\link{check_onland}} \code{\link{check_outliers_dataset}}
-  \code{\link{check_outliers_species}} \code{\link{lookup_xy}}
+\code{\link{check_onland}} \code{\link{lookup_xy}}
 }

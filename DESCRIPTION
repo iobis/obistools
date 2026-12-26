@@ -30,7 +30,7 @@ Imports:
     rmarkdown,
     sf,
     stringr,
-    terra,
+    terra (>= 1.7-23),
     tidyr,
     worrms,
     xml2

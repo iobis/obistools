@@ -54,7 +54,8 @@ check_depth_column <- function(result, data, column, lookupvalues, depthmargin, 
 #'   ignored.
 #' @param bathymetry SpatRaster ([terra] package) object that you want to use to check the depth
 #'   against. If \code{NULL} (default) then the bathymetry from the xylookup
-#'   service is used.
+#'   service is used. Coordinates are assumed to be WGS84 longitude and
+#'   latitude and are transformed to the raster's CRS when specified.
 #'
 #' @details Multiple checks are performed in this function: \enumerate{ \item
 #'   missing depth column (warning) \item empty depth column (warning) \item
@@ -102,13 +103,28 @@ check_depth <- function(data, report = FALSE, depthmargin = 0, shoremargin = NA,
       lookupvalues <- data.frame(row.names = seq_len(nrow(data)))
     }
     xy <- get_xy_clean_duplicates(data) # make sure to lookup no duplicated points and points outside
-    cells <- terra::cellFromXY(bathymetry, xy$uniquesp)
+    coords <- as.matrix(xy$uniquesp)
+    crs <- terra::crs(bathymetry)
+    reproject <- nzchar(crs) && !terra::same.crs(bathymetry, "EPSG:4326")
+    if (reproject && nrow(coords) > 0) {
+      coords <- terra::project(coords, from = "EPSG:4326", to = crs)
+    }
+    cells <- terra::cellFromXY(bathymetry, coords)
     values <- terra::extract(bathymetry, cells)
     lookupvalues[xy$isclean, "bathymetry"] <- values[xy$duplicated_lookup, 1]
-    xmin <- terra::xmin(bathymetry)
-    ymin <- terra::ymin(bathymetry)
-    xmax <- terra::xmax(bathymetry)
-    ymax <- terra::ymax(bathymetry)
+    if (reproject) {
+      # Raster bounds are not in degrees. Use the cell lookup for valid coordinates.
+      rows <- seq_len(nrow(data))[xy$isclean]
+      outside <- rows[is.na(cells[xy$duplicated_lookup])]
+      result <- add_depth_message(result, data, "decimalLongitude", outside,
+                                  "Coordinate (%s, %s) is outside the bounds of the provided raster",
+                                  extra_data = data$decimalLatitude)
+    } else {
+      xmin <- terra::xmin(bathymetry)
+      ymin <- terra::ymin(bathymetry)
+      xmax <- terra::xmax(bathymetry)
+      ymax <- terra::ymax(bathymetry)
+    }
   } else {
     stop("bathymetry should be a SpatRaster")
   }
