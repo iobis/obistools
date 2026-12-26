@@ -6,7 +6,7 @@
 #' @export
 match_taxa <- function(names, ask = TRUE) {
 
-  f <- as.factor(names)
+  f <- factor(names)
   indices <- as.numeric(f)
   unames <- levels(f)
 
@@ -18,23 +18,18 @@ match_taxa <- function(names, ask = TRUE) {
 
   # count no matches and multiple matches
 
-  no <- NULL
-  multiple <- NULL
-  for (i in 1:length(matches)) {
-    if (is.data.frame(matches[[i]])) {
-      if (nrow(matches[[i]]) > 1) {
-        multiple <- c(multiple, unames[i])
-      }
-    } else {
-      no <- c(no, unames[i])
-    }
-  }
+  # WoRMS returns a zero-row table for an unmatched name.
+  counts <- vapply(matches, function(x) {
+    if (is.data.frame(x)) nrow(x) else 0L
+  }, integer(1))
+  no <- unames[counts == 0L]
+  multiple <- unames[counts > 1L]
 
   message(sprintf("%s names, %s without matches, %s with multiple matches", length(unames), length(no), length(multiple)))
 
   # ask user to resolve names, skip, or print names with multiple matches
 
-  if (ask) {
+  if (ask && length(multiple) > 0) {
     proceed <- NA
     while (is.na(proceed)) {
       r <- readline(prompt = "Proceed to resolve names (y/n/info)? ")
@@ -56,9 +51,9 @@ match_taxa <- function(names, ask = TRUE) {
     row <- list(scientificName = NA, scientificNameID = NA, match_type = NA, acceptedNameUsageID = NA)
 
     match <- matches[[i]]
-    if (is.data.frame(match) & nrow(match) > 0) {
+    if (counts[i] > 0L) {
 
-      if (nrow(match) == 1) {
+      if (counts[i] == 1L) {
 
         # single match
 
