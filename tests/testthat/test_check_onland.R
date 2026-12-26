@@ -43,3 +43,18 @@ test_that("check_onland buffer parameter works", {
   df <- check_onland(data, buffer=1000, report=TRUE)
   expect_equal(nrow(df), 0)
 })
+
+test_that("offline checks accept sf land polygons in a different CRS", {
+  land <- sf::st_as_sf(
+    data.frame(wkt = "POLYGON ((11 9, 13 9, 13 11, 11 11, 11 9))"),
+    wkt = "wkt", crs = 4326
+  )
+  obs <- data.frame(decimalLongitude = c(12, NA, 1, 12), decimalLatitude = 10)
+  projected <- sf::st_transform(land, 3857)
+  for (layer in list(land, projected, terra::vect(projected))) {
+    result <- check_onland(obs, land = layer, offline = TRUE)
+    expect_equal(result, obs[c(1, 4), ])
+    report <- check_onland(obs, land = layer, offline = TRUE, report = TRUE)
+    expect_equal(report$row, c(1L, 4L))
+  }
+})
