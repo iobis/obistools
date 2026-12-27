@@ -1,9 +1,10 @@
 #' Check which points are located on land.
 #'
 #' @param data The data frame.
-#' @param land sf object. If not provided the simplified land
-#'   polygons from OSM are used. This parameter is ignored when, \code{offline =
-#'   FALSE}.
+#' @param land Land polygons as an sf object or SpatVector. Offline checks
+#'   transform WGS84 observation coordinates to the CRS of the polygons
+#'   when specified. The default uses simplified land polygons from OSM.
+#'   This parameter is ignored when \code{offline = FALSE}.
 #' @param report If TRUE, errors are returned instead of records.
 #' @param buffer Set how far inland points are still to be deemed valid (in meters).
 #' @param offline If TRUE, a local simplified shoreline is used, otherwise an
@@ -38,12 +39,30 @@ check_onland <- function(data, land = NULL, report = FALSE, buffer = 0, offline 
     if (!file.exists(landpath)) {
       utils::download.file("https://obis-resources.s3.amazonaws.com/land.gpkg", landpath, mode = "wb")
     }
-    land <- sf::read_sf(landpath) %>% terra::vect()
+    land <- sf::read_sf(landpath)
   }
 
   if (offline) {
-    data_vect <- data %>% terra::vect(geom = c("decimalLongitude", "decimalLatitude"), crs = "EPSG:4326")
-    i <- which(colSums(terra::relate(land, data_vect, "intersects")) > 0)
+    if (inherits(land, "sf")) {
+      land <- terra::vect(land)
+    }
+    xy <- get_xy_clean_duplicates(data)
+    coords <- as.matrix(xy$uniquesp)
+    i <- integer()
+    if (nrow(coords) > 0) {
+      crs <- terra::crs(land)
+      if (nzchar(crs) && !terra::same.crs(land, "EPSG:4326")) {
+        coords <- terra::project(coords, from = "EPSG:4326", to = crs)
+      }
+      # A projection may exclude some points. Keep their original row numbers.
+      valid <- is.finite(coords[, 1]) & is.finite(coords[, 2])
+      on_land <- rep(FALSE, nrow(coords))
+      if (any(valid)) {
+        points <- terra::vect(coords[valid, , drop = FALSE], crs = crs)
+        on_land[valid] <- terra::is.related(points, land, "intersects")
+      }
+      i <- which(xy$isclean)[on_land[xy$duplicated_lookup]]
+    }
   } else {
     shoredistances <- lookup_xy(data, shoredistance = TRUE, grids = FALSE, areas = FALSE, asdataframe = TRUE)
     i <- which(as.vector(shoredistances$shoredistance) < (-1*buffer))

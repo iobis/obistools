@@ -9,9 +9,10 @@ check_onland(data, land = NULL, report = FALSE, buffer = 0, offline = FALSE)
 \arguments{
 \item{data}{The data frame.}
 
-\item{land}{sf object. If not provided the simplified land
-polygons from OSM are used. This parameter is ignored when, \code{offline =
-FALSE}.}
+\item{land}{Land polygons as an sf object or SpatVector. Offline checks
+transform WGS84 observation coordinates to the CRS of the polygons
+when specified. The default uses simplified land polygons from OSM.
+This parameter is ignored when \code{offline = FALSE}.}
 
 \item{report}{If TRUE, errors are returned instead of records.}
 
@@ -39,6 +40,5 @@ print(nrow(ok))
 }
 }
 \seealso{
-\code{\link{check_depth}} \code{\link{check_outliers_dataset}}
-  \code{\link{check_outliers_species}} \code{\link{lookup_xy}}
+\code{\link{check_depth}} \code{\link{lookup_xy}}
 }
